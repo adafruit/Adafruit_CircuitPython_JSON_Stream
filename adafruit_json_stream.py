@@ -18,6 +18,8 @@ import json
 __version__ = "0.0.0+auto.0"
 __repo__ = "https://github.com/adafruit/Adafruit_CircuitPython_JSON_Stream.git"
 
+_NO_VALUE = object()
+
 
 class _IterToStream:
     """Converts an iterator to a JSON data stream."""
@@ -97,8 +99,11 @@ class _IterToStream:
             return json.loads(value_string)
         return False
 
-    def next_value(self, endswith=None):
-        """Read and parse the next JSON data."""
+    def next_value(self, endswith=None, empty=None):
+        """Read and parse the next JSON data.
+
+        Returns ``empty`` if there is no value before the end character.
+        """
         buf = array.array("B")
         if isinstance(endswith, str):
             endswith = ord(endswith)
@@ -117,7 +122,7 @@ class _IterToStream:
                 if char == endswith or char in {ord("]"), ord("}")}:
                     self.last_char = char
                     if len(buf) == 0:
-                        return None
+                        return empty
                     value_string = bytes(buf).decode("utf-8")
                     return json.loads(value_string)
                 # string or sub object
@@ -189,10 +194,11 @@ class TransientList(Transient):
             self.active_child = None
         if self.done:
             raise StopIteration()
-        next_value = self.data.next_value(",")
+        # a JSON null is None, so use a marker for "no more items"
+        next_value = self.data.next_value(",", empty=_NO_VALUE)
         if self.data.last_char == ord("]"):
             self.done = True
-        if next_value is None:
+        if next_value is _NO_VALUE:
             self.done = True
             raise StopIteration()
         if isinstance(next_value, Transient):

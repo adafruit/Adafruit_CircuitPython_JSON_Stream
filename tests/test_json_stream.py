@@ -279,6 +279,19 @@ def test_list_with_values(list_with_values):
         assert value == counter
 
 
+@pytest.mark.parametrize("data", ["[null]", "[1, null, 3]", "[null, [null, 2], null]"])
+def test_list_with_nulls(data):
+    """Test that a null item does not end the list."""
+
+    def to_list(value):
+        if isinstance(value, adafruit_json_stream.TransientList):
+            return [to_list(item) for item in value]
+        return value
+
+    stream = adafruit_json_stream.load(BytesChunkIO(data.encode()))
+    assert to_list(stream) == json.loads(data)
+
+
 def test_dict_with_list_of_single_entries(dict_with_list_with_single_entries):
     """Test loading an dict with a list of dicts with one entry each."""
 
